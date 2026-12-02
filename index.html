@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>经营数据仪表板 · 收入、结算与盈利分析</title>
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net;">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #f0f2f5;
+      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #1e2b3c;
+    }
+    .topnav {
+      position: sticky; top: 0; z-index: 100;
+      background: #ffffff; border-bottom: 1px solid #e9edf4;
+      padding: 0 32px; display: flex; align-items: center; height: 60px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      overflow-x: auto;
+    }
+    .topnav .logo { font-size: 18px; font-weight: 700; color: #5470c6; margin-right: 40px; white-space: nowrap; }
+    .topnav a {
+      text-decoration: none; color: #4a5b6b; font-size: 14px; font-weight: 500;
+      padding: 8px 16px; border-radius: 8px; transition: all 0.15s; margin-right: 4px; white-space: nowrap;
+    }
+    .topnav a:hover { background: #f0f4ff; color: #5470c6; }
+    .topnav a.active { background: #5470c6; color: #fff; }
+    .dashboard { max-width: 1280px; margin: 0 auto; padding: 28px 32px 60px; }
+    .dashboard h1 { font-size: 26px; font-weight: 600; margin-bottom: 6px; }
+    .dashboard .subtitle { color: #7a8b9c; font-size: 14px; margin-bottom: 28px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin-bottom: 40px; }
+    .card {
+      background: #fff; border-radius: 16px; padding: 22px 24px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06); cursor: pointer;
+      transition: transform 0.18s, box-shadow 0.18s; text-decoration: none; color: inherit;
+      display: block; border: 2px solid transparent;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgba(0,0,0,0.12); border-color: #5470c6; }
+    .card .card-icon { font-size: 30px; margin-bottom: 12px; display: block; }
+    .card .card-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .card .card-desc { font-size: 13px; color: #7a8b9c; line-height: 1.5; }
+    .card .card-badge {
+      display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 600;
+      color: #5470c6; background: #eef2ff; padding: 3px 10px; border-radius: 20px;
+    }
+    .detail-section {
+      scroll-margin-top: 80px; background: #fff; border-radius: 20px;
+      box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.12);
+      padding: 28px 32px 32px; margin-bottom: 36px;
+      position: relative;
+    }
+    .detail-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .detail-header h2 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; margin: 0; }
+    .view-toggle {
+      display: flex; align-items: center; gap: 0;
+      border: 1px solid #cdd8e3; border-radius: 8px; overflow: hidden;
+      background: #fff;
+    }
+    .view-toggle button {
+      border: none; background: transparent; padding: 6px 14px;
+      font-size: 13px; font-weight: 600; color: #7a8b9c; cursor: pointer;
+      transition: all 0.15s; outline: none;
+    }
+    .view-toggle button.active { background: #5470c6; color: #fff; }
+    .view-toggle button:not(.active):hover { background: #f0f4ff; color: #5470c6; }
+    .detail-section .section-hint { font-size: 13px; color: #9aa9b8; margin-bottom: 20px; }
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 18px;
+      padding: 10px 12px; background: #f8fafd; border-radius: 12px; border: 1px solid #e9edf4;
+      align-items: flex-end;
+    }
+    .filter-item { display: flex; flex-direction: column; gap: 3px; min-width: 100px; }
+    .filter-item label { font-size: 11px; font-weight: 600; color: #5a6b7e; letter-spacing: 0.3px; text-transform: uppercase; white-space: nowrap; }
+    .filter-item select {
+      padding: 6px 8px; border-radius: 6px; border: 1px solid #cdd8e3;
+      background: #fff; font-size: 13px; color: #1e2b3c; cursor: pointer; outline: none; transition: border-color 0.15s;
+    }
+    .filter-item select:focus { border-color: #5470c6; }
+    .filter-item select:disabled { background: #f0f2f5; color: #9aa9b8; cursor: not-allowed; }
+    .filter-group {
+      display: flex; flex-wrap: wrap; gap: 8px 10px;
+      padding: 8px 10px; border-radius: 8px;
+      border: 1px dashed #d0d9e2; background: #ffffff;
+      align-items: flex-end;
+    }
+    .filter-group .group-title {
+      width: 100%; font-size: 10px; font-weight: 700; color: #8899aa;
+      letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 0;
+    }
+    .reset-btn {
+      align-self: flex-end; padding: 6px 14px; border-radius: 6px; border: 1px solid #5470c6;
+      background: #fff; color: #5470c6; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s; height: 32px; margin-left: auto;
+    }
+    .reset-btn:hover { background: #5470c6; color: #fff; }
+    .chart-box { width: 100%; height: 480px; }
+    .table-box { width: 100%; overflow: auto; max-height: 560px; display: none; }
+    .table-box.active { display: block; }
+    .chart-box.hidden { display: none; }
+    .loading { text-align: center; padding: 40px; color: #8899aa; font-size: 15px; }
+    .error {
+      text-align: center; padding: 40px; color: #ee6666; font-size: 15px;
+      background: #fff2f0; border-radius: 12px;
+    }
+    .placeholder-block {
+      height: 300px; border-radius: 16px;
+      background: repeating-linear-gradient(45deg, #f8fafd, #f8fafd 10px, #eef2f7 10px, #eef2f7 20px);
+      display: flex; align-items: center; justify-content: center;
+      color: #9aa9b8; font-size: 15px; font-weight: 500; margin-bottom: 36px;
+    }
+    .slider-item { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+    .slider-item label {
+      font-size: 12px; font-weight: 600; color: #5a6b7e; letter-spacing: 0.4px; text-transform: uppercase;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .slider-item label .slider-val {
+      background: #5470c6; color: #fff; font-size: 12px; font-weight: 700;
+      padding: 1px 8px; border-radius: 12px; min-width: 24px; text-align: center;
+    }
+    .slider-item input[type="range"] {
+      width: 100%; height: 6px; border-radius: 3px; background: #dde3ea;
+      outline: none; -webkit-appearance: none; cursor: pointer;
+    }
+    .slider-item input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+      background: #5470c6; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.2); cursor: pointer;
+    }
+    .series-tag {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 1px 6px; border-radius: 10px; margin-left: 4px;
+    }
+    .series-tag.a { background: #eef2ff; color: #5470c6; }
+    .series-tag.b { background: #fff4e6; color: #e67e22; }
+
+    /* 多选下拉 */
+    .multi-select { position: relative; min-width: 100px; }
+    .multi-select .ms-trigger {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 8px; border-radius: 6px; border: 1px solid #cdd8e3;
+      background: #fff; font-size: 13px; color: #1e2b3c; cursor: pointer;
+      user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      min-height: 32px;
+    }
+    .multi-select .ms-trigger:hover { border-color: #5470c6; }
+    .multi-select .ms-trigger .ms-arrow { font-size: 10px; color: #8899aa; margin-left: 4px; }
+    .multi-select .ms-dropdown {
+      display: none; position: absolute; top: 100%; left: 0; z-index: 50;
+      margin-top: 4px; min-width: 100%; max-height: 220px; overflow-y: auto;
+      background: #fff; border: 1px solid #cdd8e3; border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 4px;
+    }
+    .multi-select.open .ms-dropdown { display: block; }
+    .multi-select .ms-option {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 8px; border-radius: 5px; font-size: 13px; cursor: pointer;
+      white-space: nowrap;
+    }
+    .multi-select .ms-option:hover { background: #f0f4ff; }
+    .multi-select .ms-option input[type="checkbox"] { accent-color: #5470c6; cursor: pointer; }
+    .multi-select .ms-option.all { font-weight: 600; color: #5470c6; border-bottom: 1px solid #eef2f7; margin-bottom: 2px; padding-bottom: 6px; }
+
+    /* 启用系列复选框 */
+    .enable-a-wrap {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 600; color: #5a6b7e;
+      white-space: nowrap; padding-bottom: 2px;
+    }
+    .enable-a-wrap input[type="checkbox"] { accent-color: #5470c6; cursor: pointer; }
+    .filter-group.disabled-a .filter-item:not(.enable-a-wrap) { opacity: 0.45; pointer-events: none; }
+
+    /* 二维表格样式 */
+    .data-table {
+      width: 100%; border-collapse: collapse; font-size: 13px;
+      background: #fff;
+    }
+    .data-table th, .data-table td {
+      border: 1px solid #e2e8f0; padding: 8px 12px; text-align: right;
+      white-space: nowrap;
+    }
+    .data-table th {
+      background: #f8fafd; font-weight: 700; color: #4a5b6b;
+      position: sticky; top: 0; z-index: 2;
+    }
+    .data-table td:first-child, .data-table th:first-child {
+      text-align: left; font-weight: 600; color: #2c3e50;
+      position: sticky; left: 0; background: #fff; z-index: 1;
+    }
+    .data-table th:first-child { z-index: 3; background: #f8fafd; }
+    .data-table tr.total-row td {
+      background: #eef2ff; font-weight: 700; color: #1e2b3c;
+    }
+    .data-table tr.total-row td:first-child { background: #eef2ff; }
+    .data-table tr:hover td { background: #f8fafd; }
+    .data-table tr.total-row:hover td { background: #e4ebff; }
+    .table-sub-title {
+      font-size: 14px; font-weight: 700; color: #5470c6;
+      margin: 16px 0 8px 0; padding-left: 4px;
+    }
+    .table-sub-title:first-child { margin-top: 0; }
+    .no-data-tip {
+      text-align: center; padding: 40px; color: #9aa9b8; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="topnav">
+  <span class="logo">📊 收入、结算与盈利分析仪表板</span>
+  <a href="#section-rfc" class="active">收入对比</a>
+  <a href="#section-rfc-bar">收入分类</a>
+  <a href="#section-tsi">结算对比</a>
+  <a href="#section-tsi-bar">结算分类</a>
+  <a href="#section-rce">收入/成本/利润</a>
+  <a href="#section-rce-pie">成本费用饼图</a>
+  <a href="#section-tsi-nest">课消分析</a>
+  <a href="#section-pie">其他图表</a>
+</nav>
+
+<div class="dashboard">
+  <h1>经营数据分析仪表板</h1>
+  <p class="subtitle">点击下方卡片或顶部导航，跳转到对应的详细图表。</p>
+
+  <div class="card-grid">
+    <a class="card" href="#section-rfc">
+      <span class="card-icon">💰</span>
+      <div class="card-title">收入对比柱状图</div>
+      <div class="card-desc">按筛选条件对比两个系列的收入情况。</div>
+      <span class="card-badge">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-rfc-bar">
+      <span class="card-icon">📊</span>
+      <div class="card-title">收入分类条形图</div>
+      <div class="card-desc">按筛选条件对比两个系列各明细分类收入情况，按系列 B 金额降序。</div>
+      <span class="card-badge" style="background:#e8f4ff;color:#2d7be8;">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-tsi">
+      <span class="card-icon">🧾</span>
+      <div class="card-title">结算对比柱状图</div>
+      <div class="card-desc">按筛选条件对比两个系列的结算情况。</div>
+      <span class="card-badge" style="background:#fff4e6;color:#f39c12;">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-tsi-bar">
+      <span class="card-icon">📋</span>
+      <div class="card-title">结算分类条形图</div>
+      <div class="card-desc">按筛选条件对比两个系列各明细分类收入情况，按系列 B 金额降序。</div>
+      <span class="card-badge" style="background:#e8f8ef;color:#27ae60;">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-rce">
+      <span class="card-icon">📈</span>
+      <div class="card-title">收入/成本/利润组合图</div>
+      <div class="card-desc">A/B 系列左右分开展示各 12 个月份，嵌套柱 + 利润率折线。</div>
+      <span class="card-badge" style="background:#f3e8ff;color:#8e44ad;">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-rce-pie">
+      <span class="card-icon">🍩</span>
+      <div class="card-title">成本费用饼图</div>
+      <div class="card-desc">按筛选条件展示成本大项明细，内外环两系列对比。</div>
+      <span class="card-badge" style="background:#f3e8ff;color:#8e44ad;">查看详情 →</span>
+    </a>
+    <a class="card" href="#section-tsi-nest">
+      <span class="card-icon">📐</span>
+      <div class="card-title">课消分析组合图</div>
+      <div class="card-desc">嵌套柱状图（课消金额 + 课时）+ 人均单节课消折线。</div>
+      <span class="card-badge" style="background:#e0f7fa;color:#00838f;">查看详情 →</span>
+    </a>
+  </div>
+
+  <!-- ========== 收入对比柱状图 ========== -->
+  <section id="section-rfc" class="detail-section">
+    <div class="detail-header">
+      <h2>💰 收入对比柱状图</h2>
+      <div class="view-toggle" data-target="rfc">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">前端对客收入 · 系列A可勾选启用，公司/年/月支持多选，收入分类/课程类名/课程细类共用筛选。</p>
+
+    <div class="filters" id="filters-rfc">
+      <div class="filter-group" id="rfc-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="rfc-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="rfc-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rfc-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rfc-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选</div>
+        <div class="filter-item"><label>公司</label><select id="rfc-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rfc-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rfc-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>收入分类</label><select id="rfc-shared-incomeCat"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>课程类名</label><select id="rfc-shared-courseType"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>课程细类</label><select id="rfc-shared-courseCat"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="rfc-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-rfc" class="chart-box"></div>
+    <div id="table-rfc" class="table-box"></div>
+    <div id="status-rfc" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 收入分类条形图 ========== -->
+  <section id="section-rfc-bar" class="detail-section">
+    <div class="detail-header">
+      <h2>📊 收入分类条形图</h2>
+      <div class="view-toggle" data-target="rfcbar">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">前端对客收入 · 系列A可勾选启用，公司/年/月支持多选，按系列 B 金额降序。</p>
+
+    <div class="filters" id="filters-rfc-bar">
+      <div class="filter-group" id="rfcbar-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="rfcbar-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="rfcbar-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rfcbar-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rfcbar-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选（排序依据）</div>
+        <div class="filter-item"><label>公司</label><select id="rfcbar-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rfcbar-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rfcbar-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>收入分类</label><select id="rfcbar-shared-incomeCat"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="rfcbar-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-rfc-bar" class="chart-box"></div>
+    <div id="table-rfc-bar" class="table-box"></div>
+    <div id="status-rfc-bar" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 结算对比柱状图 ========== -->
+  <section id="section-tsi" class="detail-section">
+    <div class="detail-header">
+      <h2>🧾 结算对比柱状图</h2>
+      <div class="view-toggle" data-target="tsi">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">终端结算收入 · 系列A可勾选启用，公司/年/月支持多选，收入分类/课程类名/课程细类共用筛选</p>
+
+    <div class="filters" id="filters-tsi">
+      <div class="filter-group" id="tsi-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="tsi-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="tsi-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsi-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsi-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选</div>
+        <div class="filter-item"><label>公司</label><select id="tsi-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsi-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsi-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>收入分类</label><select id="tsi-shared-incomeCat"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>课程类名</label><select id="tsi-shared-courseType"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>课程细类</label><select id="tsi-shared-courseCat"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="tsi-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-tsi" class="chart-box"></div>
+    <div id="table-tsi" class="table-box"></div>
+    <div id="status-tsi" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 结算分类条形图 ========== -->
+  <section id="section-tsi-bar" class="detail-section">
+    <div class="detail-header">
+      <h2>📋 结算分类条形图</h2>
+      <div class="view-toggle" data-target="tsibar">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">终端结算收入 · 系列A可勾选启用，公司/年/月支持多选，按系列 B 金额降序。</p>
+
+    <div class="filters" id="filters-tsi-bar">
+      <div class="filter-group" id="tsibar-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="tsibar-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="tsibar-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsibar-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsibar-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选（排序依据）</div>
+        <div class="filter-item"><label>公司</label><select id="tsibar-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsibar-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsibar-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>收入分类</label><select id="tsibar-shared-incomeCat"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="tsibar-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-tsi-bar" class="chart-box"></div>
+    <div id="table-tsi-bar" class="table-box"></div>
+    <div id="status-tsi-bar" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 收入/成本/利润组合图 ========== -->
+  <section id="section-rce" class="detail-section">
+    <div class="detail-header">
+      <h2>📈 收入/成本/利润组合图</h2>
+      <div class="view-toggle" data-target="rce">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">收入/成本/利润 · 系列A可勾选启用，公司/年/月支持多选，科目属性共用。</p>
+
+    <div class="filters" id="filters-rce">
+      <div class="filter-group" id="rce-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="rce-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="rce-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rce-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rce-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选</div>
+        <div class="filter-item"><label>公司</label><select id="rce-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rce-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rce-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>科目属性</label><select id="rce-shared-subjectAttr"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="rce-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-rce" class="chart-box" style="height:580px;"></div>
+    <div id="table-rce" class="table-box"></div>
+    <div id="status-rce" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 成本费用饼图 ========== -->
+  <section id="section-rce-pie" class="detail-section">
+    <div class="detail-header">
+      <h2>🍩 成本费用项目饼图</h2>
+      <div class="view-toggle" data-target="rcepie">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">成本费用项目 · 内环可勾选启用，公司/年/月支持多选，按成本分类金额取前 N 项，其余归为“其他”。</p>
+
+    <div class="filters" id="filters-rce-pie">
+      <div class="filter-group" id="rcepie-inner-group">
+        <div class="group-title">内环 · 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="rcepie-enable-inner" checked /> 启用内环</label>
+        <div class="filter-item"><label>公司</label><select id="rcepie-inner-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rcepie-inner-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rcepie-inner-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">外环 · 独立筛选</div>
+        <div class="filter-item"><label>公司</label><select id="rcepie-outer-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="rcepie-outer-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="rcepie-outer-month-wrap"></div>
+      </div>
+      <div class="slider-item">
+        <label>显示前 N 项 <span class="slider-val" id="rcepie-n-val">7</span></label>
+        <input type="range" id="rcepie-n" min="5" max="9" step="1" value="7" />
+      </div>
+      <button class="reset-btn" id="rcepie-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-rce-pie" class="chart-box" style="height: 560px;"></div>
+    <div id="table-rce-pie" class="table-box"></div>
+    <div id="status-rce-pie" class="loading">正在加载 … …</div>
+  </section>
+
+  <!-- ========== 课消分析组合图 ========== -->
+  <section id="section-tsi-nest" class="detail-section">
+    <div class="detail-header">
+      <h2>📐 课消分析组合图</h2>
+      <div class="view-toggle" data-target="tsinest">
+        <button class="active" data-view="chart">📊 图表</button>
+        <button data-view="table">📋 表格</button>
+      </div>
+    </div>
+    <p class="section-hint">课消分析 · 系列A可勾选启用，公司/年/月支持多选，课程类名/细类共用。</p>
+
+    <div class="filters" id="filters-tsi-nest">
+      <div class="filter-group" id="tsinest-a-group">
+        <div class="group-title">系列1（A）· 独立筛选</div>
+        <label class="enable-a-wrap"><input type="checkbox" id="tsinest-enable-a" checked /> 启用系列A</label>
+        <div class="filter-item"><label>公司</label><select id="tsinest-a-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsinest-a-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsinest-a-month-wrap"></div>
+      </div>
+      <div class="filter-group">
+        <div class="group-title">系列2（B）· 独立筛选</div>
+        <div class="filter-item"><label>公司</label><select id="tsinest-b-company"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>年</label><select id="tsinest-b-year"><option value="">全部</option></select></div>
+        <div class="filter-item" id="tsinest-b-month-wrap"></div>
+      </div>
+      <div class="filter-group" style="border-color:#c8d6e5;">
+        <div class="group-title">共用筛选</div>
+        <div class="filter-item"><label>课程类名</label><select id="tsinest-shared-courseType"><option value="">全部</option></select></div>
+        <div class="filter-item"><label>课程细类</label><select id="tsinest-shared-courseCat"><option value="">全部</option></select></div>
+      </div>
+      <button class="reset-btn" id="tsinest-resetBtn">重置筛选</button>
+    </div>
+
+    <div id="chart-tsi-nest" class="chart-box" style="height: 520px;"></div>
+    <div id="table-tsi-nest" class="table-box"></div>
+    <div id="status-tsi-nest" class="loading">正在加载 … …</div>
+  </section>
+
+  <section id="section-pie" class="detail-section">
+    <h2>🥧 其他图表</h2>
+    <p class="section-hint">此处为待开发图表详细内容</p>
+    <div class="placeholder-block">其他图表区域（待开发）</div>
+  </section>
+</div>
+
+<script>
+(function () {
+  function fmtNum(n) {
+    if (n === undefined || n === null) return '0';
+    return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+  function uniqSorted(arr, field) {
+    return [...new Set(arr.map(r => r[field]))]
+      .filter(v => v !== undefined && v !== null && v !== '')
+      .sort((a, b) => {
+        const na = Number(a), nb = Number(b);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return String(a).localeCompare(String(b), 'zh');
+      });
+  }
+  function fillSelect(selectEl, options) {
+    const firstOption = selectEl.querySelector('option');
+    selectEl.innerHTML = '';
+    if (firstOption) selectEl.appendChild(firstOption);
+    options.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v;
+      selectEl.appendChild(opt);
+    });
+  }
+  function extractRows(data) {
+    if (Array.isArray(data)) {
+      if (data.length > 0 && typeof data[0] === 'object' && data[0] !== null && '年' in data[0]) return data;
+      for (const item of data) { const found = extractRows(item); if (found) return found; }
+      return null;
+    }
+    if (data && typeof data === 'object') {
+      for (const key of Object.keys(data)) { const found = extractRows(data[key]); if (found) return found; }
+      return null;
+    }
+    return null;
+  }
+
+  /* ============================================================
+     视图切换按钮：图表 / 表格
+     关键：切换到表格时主动调用 tableEl.__refreshTable()
+     ============================================================ */
+  function setupViewToggle(targetKey) {
+    const toggle = document.querySelector(`.view-toggle[data-target="${targetKey}"]`);
+    if (!toggle) return;
+    const chartEl = document.getElementById(`chart-${targetKey}`);
+    const tableEl = document.getElementById(`table-${targetKey}`);
+    if (!chartEl || !tableEl) return;
+
+    const btnChart = toggle.querySelector('[data-view="chart"]');
+    const btnTable = toggle.querySelector('[data-view="table"]');
+
+    function showChart() {
+      btnChart.classList.add('active');
+      btnTable.classList.remove('active');
+      chartEl.classList.remove('hidden');
+      tableEl.classList.remove('active');
+      const inst = echarts.getInstanceByDom(chartEl);
+      if (inst) setTimeout(() => inst.resize(), 20);
+    }
+    function showTable() {
+      btnChart.classList.remove('active');
+      btnTable.classList.add('active');
+      chartEl.classList.add('hidden');
+      tableEl.classList.add('active');
+      // 切换到表格时主动刷新表格内容
+      if (typeof tableEl.__refreshTable === 'function') {
+        tableEl.__refreshTable();
+      }
+    }
+
+    btnChart.addEventListener('click', showChart);
+    btnTable.addEventListener('click', showTable);
+  }
+
+  /* ============================================================
+     生成二维表格 HTML
+     ============================================================ */
+  function buildTableHTML(headers, rows, totalRow) {
+    if (!rows || rows.length === 0) {
+      return '<div class="no-data-tip">当前筛选条件下无数据</div>';
+    }
+    let html = '<table class="data-table"><thead><tr>';
+    headers.forEach(h => { html += `<th>${h}</th>`; });
+    html += '</tr></thead><tbody>';
+    rows.forEach(r => {
+      html += '<tr>';
+      r.forEach(c => { html += `<td>${c}</td>`; });
+      html += '</tr>';
+    });
+    if (totalRow) {
+      html += '<tr class="total-row">';
+      totalRow.forEach(c => { html += `<td>${c}</td>`; });
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+
+  /* ============================================================
+     多选下拉组件
+     ============================================================ */
+  function createMultiSelect(container, options, onChange) {
+    container.classList.add('multi-select');
+    container.innerHTML = '';
+
+    const trigger = document.createElement('div');
+    trigger.className = 'ms-trigger';
+    trigger.innerHTML = `<span class="ms-text">全部</span><span class="ms-arrow">▼</span>`;
+    container.appendChild(trigger);
+
+    const dropdown = document.createElement('div');
+    dropdown.className = 'ms-dropdown';
+    container.appendChild(dropdown);
+
+    const allLabel = document.createElement('label');
+    allLabel.className = 'ms-option all';
+    allLabel.innerHTML = `<input type="checkbox" value="__all__" checked /> 全部`;
+    dropdown.appendChild(allLabel);
+
+    const items = [];
+    options.forEach(v => {
+      const label = document.createElement('label');
+      label.className = 'ms-option';
+      label.innerHTML = `<input type="checkbox" value="${v}" checked /> ${v}`;
+      dropdown.appendChild(label);
+      items.push(label.querySelector('input'));
+    });
+
+    const allCheckbox = allLabel.querySelector('input');
+    let selected = options.slice();
+
+    function updateTrigger() {
+      const textEl = trigger.querySelector('.ms-text');
+      if (selected.length === 0) textEl.textContent = '未选择';
+      else if (selected.length === options.length) textEl.textContent = '全部';
+      else textEl.textContent = selected.join(', ');
+    }
+
+    function syncCheckboxes() {
+      items.forEach(cb => { cb.checked = selected.includes(cb.value); });
+      allCheckbox.checked = selected.length === options.length;
+    }
+
+    function handleChange() {
+      updateTrigger();
+      onChange(selected.slice());
+    }
+
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      document.querySelectorAll('.multi-select.open').forEach(el => {
+        if (el !== container) el.classList.remove('open');
+      });
+      container.classList.toggle('open');
+    });
+
+    dropdown.addEventListener('click', function (e) { e.stopPropagation(); });
+
+    allCheckbox.addEventListener('change', function () {
+      if (allCheckbox.checked) selected = options.slice();
+      else selected = [];
+      syncCheckboxes();
+      handleChange();
+    });
+
+    items.forEach(cb => {
+      cb.addEventListener('change', function () {
+        if (cb.checked) {
+          if (!selected.includes(cb.value)) selected.push(cb.value);
+        } else {
+          selected = selected.filter(v => v !== cb.value);
+        }
+        syncCheckboxes();
+        handleChange();
+      });
+    });
+
+    document.addEventListener('click', function () { container.classList.remove('open'); });
+
+    updateTrigger();
+
+    return {
+      getSelected: function () { return selected.slice(); },
+      setSelected: function (vals) {
+        selected = vals.filter(v => options.includes(v));
+        syncCheckboxes();
+        updateTrigger();
+        onChange(selected.slice());
+      },
+      setAll: function () {
+        selected = options.slice();
+        syncCheckboxes();
+        updateTrigger();
+        onChange(selected.slice());
+      },
+      setNone: function () {
+        selected = [];
+        syncCheckboxes();
+        updateTrigger();
+        onChange(selected.slice());
+      }
+    };
+  }
+
+  function setupMonthMulti(containerId, initialSelected, onChange) {
+    const container = document.getElementById(containerId);
+    container.style.minWidth = '100px';
+    const label = document.createElement('label');
+    label.textContent = '月';
+    container.appendChild(label);
+    const msDiv = document.createElement('div');
+    container.appendChild(msDiv);
+    const ms = createMultiSelect(msDiv, ['1','2','3','4','5','6','7','8','9','10','11','12'], onChange);
+    ms.setSelected(initialSelected);
+    return ms;
+  }
+
+  /* ============================================================
+     1. 对比柱状图（含表格）
+     ============================================================ */
+  function createCompareController(config) {
+    const {
+      chartId, statusId, tableId,
+      enableAId, aGroupId,
+      aCompanyId, aYearId, aMonthWrapId,
+      bCompanyId, bYearId, bMonthWrapId,
+      sharedIncomeCatId, sharedCourseTypeId, sharedCourseCatId,
+      resetBtnId, jsonUrl, colorPair
+    } = config;
+
+    const chartDom = document.getElementById(chartId);
+    const myChart = echarts.init(chartDom);
+    const statusDiv = document.getElementById(statusId);
+    const tableDiv = document.getElementById(tableId);
+
+    const enableA = document.getElementById(enableAId);
+    const aGroup = document.getElementById(aGroupId);
+    const aCompany = document.getElementById(aCompanyId);
+    const aYear = document.getElementById(aYearId);
+    const bCompany = document.getElementById(bCompanyId);
+    const bYear = document.getElementById(bYearId);
+    const sharedIncomeCat = document.getElementById(sharedIncomeCatId);
+    const sharedCourseType = document.getElementById(sharedCourseTypeId);
+    const sharedCourseCat = document.getElementById(sharedCourseCatId);
+    const resetBtn = document.getElementById(resetBtnId);
+
+    let rawData = [];
+    let aMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    let bMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+    const aMonthMS = setupMonthMulti(aMonthWrapId, aMonthSelected, function (vals) {
+      aMonthSelected = vals; refreshChart(); refreshTable();
+    });
+    const bMonthMS = setupMonthMulti(bMonthWrapId, bMonthSelected, function (vals) {
+      bMonthSelected = vals; refreshChart(); refreshTable();
+    });
+
+    function matchShared(row) {
+      if (sharedIncomeCat.value && row['收入分类'] !== sharedIncomeCat.value) return false;
+      if (sharedCourseType.value && row['课程类名'] !== sharedCourseType.value) return false;
+      if (sharedCourseCat.value && row['课程细类'] !== sharedCourseCat.value) return false;
+      return true;
+    }
+    function matchSeries(row, companyVal, yearVal, monthArray) {
+      if (companyVal && row['公司'] !== companyVal) return false;
+      if (yearVal && String(row['年']) !== String(yearVal)) return false;
+      if (monthArray.length > 0 && !monthArray.includes(String(row['月']))) return false;
+      return true;
+    }
+    function aggregateByMonth(companyVal, yearVal, monthArray) {
+      const sums = new Array(12).fill(0);
+      rawData.forEach(row => {
+        if (!matchShared(row)) return;
+        if (!matchSeries(row, companyVal, yearVal, monthArray)) return;
+        const m = Number(row['月']);
+        if (m >= 1 && m <= 12) sums[m - 1] += Number(row['金额']) || 0;
+      });
+      return sums;
+    }
+
+    function refreshChart() {
+      const xAxisData = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+      const showA = enableA.checked;
+      aGroup.classList.toggle('disabled-a', !showA);
+      aGroup.querySelectorAll('select').forEach(el => el.disabled = !showA);
+      aGroup.querySelectorAll('.multi-select .ms-trigger').forEach(el => {
+        el.style.pointerEvents = showA ? 'auto' : 'none';
+        el.style.opacity = showA ? '1' : '0.5';
+      });
+
+      const seriesAData = showA ? aggregateByMonth(aCompany.value, aYear.value, aMonthSelected) : null;
+      const seriesBData = aggregateByMonth(bCompany.value, bYear.value, bMonthSelected);
+
+      const aLabelParts = [];
+      if (aCompany.value) aLabelParts.push(aCompany.value);
+      if (aYear.value) aLabelParts.push(aYear.value + '年');
+      if (aMonthSelected.length < 12 && aMonthSelected.length > 0) aLabelParts.push(aMonthSelected.join('/') + '月');
+      const aLabel = aLabelParts.length ? aLabelParts.join('·') : '系列 A';
+
+      const bLabelParts = [];
+      if (bCompany.value) bLabelParts.push(bCompany.value);
+      if (bYear.value) bLabelParts.push(bYear.value + '年');
+      if (bMonthSelected.length < 12 && bMonthSelected.length > 0) bLabelParts.push(bMonthSelected.join('/') + '月');
+      const bLabel = bLabelParts.length ? bLabelParts.join('·') : '系列 B';
+
+      const sharedParts = [];
+      if (sharedIncomeCat.value) sharedParts.push(sharedIncomeCat.value);
+      if (sharedCourseType.value) sharedParts.push(sharedCourseType.value);
+      if (sharedCourseCat.value) sharedParts.push(sharedCourseCat.value);
+      const sharedText = sharedParts.length ? sharedParts.join(' · ') : '全部分类';
+
+      const legendData = showA ? [aLabel, bLabel] : [bLabel];
+      const series = [];
+      if (showA) {
+        series.push({
+          name: aLabel, type: 'bar', data: seriesAData,
+          itemStyle: { color: colorPair[0], borderRadius: [4, 4, 0, 0] },
+          barGap: '20%', barWidth: '32%',
+          label: { show: true, position: 'top', fontSize: 10, color: '#4a5b6b', formatter: p => (p.value > 0 ? fmtNum(p.value) : '') }
+        });
+      }
+      series.push({
+        name: bLabel, type: 'bar', data: seriesBData,
+        itemStyle: { color: colorPair[1], borderRadius: [4, 4, 0, 0] },
+        barWidth: showA ? '32%' : '50%',
+        label: { show: true, position: 'top', fontSize: 10, color: '#4a5b6b', formatter: p => (p.value > 0 ? fmtNum(p.value) : '') }
+      });
+
+      const option = {
+        tooltip: {
+          trigger: 'axis', axisPointer: { type: 'shadow' }, renderMode: 'richText',
+          formatter: function (params) {
+            let lines = [params[0].axisValue];
+            params.forEach(p => lines.push(`${p.seriesName}：${fmtNum(p.value)}`));
+            return lines.join('\n');
+          },
+          backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#cfd8dc', borderWidth: 1,
+          textStyle: { color: '#1e2b3c', fontSize: 13 }, padding: [10, 14],
+          extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.1); border-radius: 12px;'
+        },
+        legend: { data: legendData, top: 0, right: 0, itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 13, color: '#2c3e50' } },
+        grid: { left: '3%', right: '4%', bottom: '3%', top: 60, containLabel: true },
+        xAxis: { type: 'category', data: xAxisData, axisTick: { alignWithLabel: true }, axisLabel: { fontSize: 12, color: '#4a5b6b' }, axisLine: { lineStyle: { color: '#d0d9e2' } } },
+        yAxis: { type: 'value', name: '金额', nameTextStyle: { fontSize: 12, color: '#7a8b9c', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#4a5b6b', formatter: v => fmtNum(v) }, splitLine: { lineStyle: { color: '#eef2f7', type: 'dashed' } } },
+        series: series,
+        graphic: [{ type: 'text', left: 0, top: 0, style: { text: '共用：' + sharedText, fontSize: 12, fontWeight: 500, fill: '#9aa9b8' } }]
+      };
+
+      myChart.setOption(option, true);
+    }
+
+    function refreshTable() {
+      const showA = enableA.checked;
+      const aData = showA ? aggregateByMonth(aCompany.value, aYear.value, aMonthSelected) : null;
+      const bData = aggregateByMonth(bCompany.value, bYear.value, bMonthSelected);
+
+      const headers = ['月份'];
+      if (showA) headers.push('系列 A');
+      headers.push('系列 B');
+
+      const rows = [];
+      let sumA = 0, sumB = 0;
+      for (let m = 0; m < 12; m++) {
+        const row = [ (m + 1) + '月' ];
+        if (showA) { row.push(fmtNum(aData[m])); sumA += aData[m]; }
+        row.push(fmtNum(bData[m]));
+        sumB += bData[m];
+        rows.push(row);
+      }
+      const totalRow = ['合计'];
+      if (showA) totalRow.push(fmtNum(sumA));
+      totalRow.push(fmtNum(sumB));
+
+      tableDiv.innerHTML = buildTableHTML(headers, rows, totalRow);
+    }
+
+    function initFilters() {
+      fillSelect(aCompany, uniqSorted(rawData, '公司'));
+      fillSelect(bCompany, uniqSorted(rawData, '公司'));
+      fillSelect(aYear, uniqSorted(rawData, '年'));
+      fillSelect(bYear, uniqSorted(rawData, '年'));
+      fillSelect(sharedIncomeCat, uniqSorted(rawData, '收入分类'));
+      fillSelect(sharedCourseType, uniqSorted(rawData, '课程类名'));
+      fillSelect(sharedCourseCat, uniqSorted(rawData, '课程细类'));
+
+      const years = uniqSorted(rawData, '年');
+      if (years.length >= 2) { aYear.value = years[0]; bYear.value = years[1]; }
+      else if (years.length === 1) { aYear.value = years[0]; bYear.value = years[0]; }
+
+      enableA.addEventListener('change', () => { refreshChart(); refreshTable(); });
+
+      resetBtn.addEventListener('click', () => {
+        enableA.checked = true;
+        aCompany.value = ''; aYear.value = years[0] || ''; aMonthMS.setAll();
+        bCompany.value = ''; bYear.value = years[1] || years[0] || ''; bMonthMS.setAll();
+        sharedIncomeCat.value = ''; sharedCourseType.value = ''; sharedCourseCat.value = '';
+        refreshChart(); refreshTable();
+      });
+
+      [aCompany, aYear, bCompany, bYear, sharedIncomeCat, sharedCourseType, sharedCourseCat].forEach(el => {
+        el.addEventListener('change', () => { refreshChart(); refreshTable(); });
+      });
+
+      refreshChart(); refreshTable();
+      // 将 refreshTable 挂载到表格容器上，供视图切换时主动调用
+      tableDiv.__refreshTable = refreshTable;
+    }
+
+    fetch(jsonUrl)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - 无法加载 ${jsonUrl}`); return res.json(); })
+      .then(data => {
+        const rows = extractRows(data);
+        if (!rows || rows.length === 0) throw new Error(`未能从 ${jsonUrl} 中解析出包含"年"字段的数据数组`);
+        rawData = rows;
+        statusDiv.style.display = 'none';
+        initFilters();
+      })
+      .catch(err => {
+        statusDiv.className = 'error';
+        statusDiv.innerHTML = `❌ 数据加载失败！！！<br><br><span style="font-size:13px;color:#8899aa;">请确认筛选的相关字段是否正确。</span>`;
+        console.error(err);
+      });
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+  /* ============================================================
+     2. 分类对比条形图（含表格）
+     ============================================================ */
+  function createRankCompareBarController(config) {
+    const {
+      chartId, statusId, tableId,
+      enableAId, aGroupId,
+      aCompanyId, aYearId, aMonthWrapId,
+      bCompanyId, bYearId, bMonthWrapId,
+      sharedIncomeCatId, resetBtnId,
+      jsonUrl, colorPair
+    } = config;
+
+    const chartDom = document.getElementById(chartId);
+    const myChart = echarts.init(chartDom);
+    const statusDiv = document.getElementById(statusId);
+    const tableDiv = document.getElementById(tableId);
+
+    const enableA = document.getElementById(enableAId);
+    const aGroup = document.getElementById(aGroupId);
+    const aCompany = document.getElementById(aCompanyId);
+    const aYear = document.getElementById(aYearId);
+    const bCompany = document.getElementById(bCompanyId);
+    const bYear = document.getElementById(bYearId);
+    const sharedIncomeCat = document.getElementById(sharedIncomeCatId);
+    const resetBtn = document.getElementById(resetBtnId);
+
+    let rawData = [];
+    let aMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    let bMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+    const aMonthMS = setupMonthMulti(aMonthWrapId, aMonthSelected, function (vals) {
+      aMonthSelected = vals; refreshChart(); refreshTable();
+    });
+    const bMonthMS = setupMonthMulti(bMonthWrapId, bMonthSelected, function (vals) {
+      bMonthSelected = vals; refreshChart(); refreshTable();
+    });
+
+    function matchShared(row) {
+      if (sharedIncomeCat.value && row['收入分类'] !== sharedIncomeCat.value) return false;
+      return true;
+    }
+    function matchSeries(row, companyVal, yearVal, monthArray) {
+      if (companyVal && row['公司'] !== companyVal) return false;
+      if (yearVal && String(row['年']) !== String(yearVal)) return false;
+      if (monthArray.length > 0 && !monthArray.includes(String(row['月']))) return false;
+      return true;
+    }
+
+    function aggregateByCourseCat() {
+      const map = new Map();
+      rawData.forEach(row => {
+        if (!matchShared(row)) return;
+        const cat = row['课程细类'] || '未分类';
+        const val = Number(row['金额']) || 0;
+        if (!map.has(cat)) map.set(cat, { a: 0, b: 0 });
+        const entry = map.get(cat);
+        if (enableA.checked && matchSeries(row, aCompany.value, aYear.value, aMonthSelected)) entry.a += val;
+        if (matchSeries(row, bCompany.value, bYear.value, bMonthSelected)) entry.b += val;
+      });
+      return map;
+    }
+
+    function getSortedArr() {
+      const map = aggregateByCourseCat();
+      let arr = Array.from(map.entries()).map(([name, v]) => ({ name, a: v.a, b: v.b }));
+      arr.sort((x, y) => y.b - x.b);
+      return arr;
+    }
+
+    function refreshChart() {
+      const showA = enableA.checked;
+      aGroup.classList.toggle('disabled-a', !showA);
+      aGroup.querySelectorAll('select').forEach(el => el.disabled = !showA);
+      aGroup.querySelectorAll('.multi-select .ms-trigger').forEach(el => {
+        el.style.pointerEvents = showA ? 'auto' : 'none';
+        el.style.opacity = showA ? '1' : '0.5';
+      });
+
+      const arr = getSortedArr();
+      if (arr.length === 0) {
+        myChart.clear();
+        myChart.setOption({ title: { text: '当前筛选条件下无数据', left: 'center', top: 'center', textStyle: { color: '#9aa9b8', fontSize: 14, fontWeight: 400 } } }, true);
+        return;
+      }
+
+      const reversed = [...arr].reverse();
+      const categories = reversed.map(d => d.name);
+      const aData = reversed.map(d => d.a);
+      const bData = reversed.map(d => d.b);
+
+      const aLabelParts = [];
+      if (aCompany.value) aLabelParts.push(aCompany.value);
+      if (aYear.value) aLabelParts.push(aYear.value + '年');
+      if (aMonthSelected.length < 12 && aMonthSelected.length > 0) aLabelParts.push(aMonthSelected.join('/') + '月');
+      const aLabel = aLabelParts.length ? aLabelParts.join('·') : '系列 A';
+
+      const bLabelParts = [];
+      if (bCompany.value) bLabelParts.push(bCompany.value);
+      if (bYear.value) bLabelParts.push(bYear.value + '年');
+      if (bMonthSelected.length < 12 && bMonthSelected.length > 0) bLabelParts.push(bMonthSelected.join('/') + '月');
+      const bLabel = bLabelParts.length ? bLabelParts.join('·') : '系列 B';
+
+      const sharedText = sharedIncomeCat.value ? sharedIncomeCat.value : '全部收入分类';
+
+      const legendData = showA ? [aLabel, bLabel] : [bLabel];
+      const series = [];
+      if (showA) {
+        series.push({
+          name: aLabel, type: 'bar', data: aData,
+          itemStyle: { color: colorPair[0], borderRadius: [0, 4, 4, 0] },
+          barGap: '20%', barWidth: '32%',
+          label: { show: true, position: 'right', fontSize: 10, color: '#4a5b6b', formatter: p => (p.value > 0 ? fmtNum(p.value) : '') }
+        });
+      }
+      series.push({
+        name: bLabel, type: 'bar', data: bData,
+        itemStyle: { color: colorPair[1], borderRadius: [0, 4, 4, 0] },
+        barWidth: showA ? '32%' : '50%',
+        label: { show: true, position: 'right', fontSize: 10, color: '#4a5b6b', formatter: p => (p.value > 0 ? fmtNum(p.value) : '') }
+      });
+
+      const option = {
+        tooltip: {
+          trigger: 'axis', axisPointer: { type: 'shadow' }, renderMode: 'richText',
+          formatter: function (params) {
+            let lines = [params[0].name];
+            params.forEach(p => lines.push(`${p.seriesName}：${fmtNum(p.value)}`));
+            return lines.join('\n');
+          },
+          backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#cfd8dc', borderWidth: 1,
+          textStyle: { color: '#1e2b3c', fontSize: 13 }, padding: [10, 14],
+          extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.1); border-radius: 12px;'
+        },
+        legend: { data: legendData, top: 0, right: 0, itemWidth: 14, itemHeight: 10, textStyle: { fontSize: 13, color: '#2c3e50' } },
+        grid: { left: '3%', right: '8%', bottom: '3%', top: 50, containLabel: true },
+        xAxis: { type: 'value', name: '金额', nameTextStyle: { fontSize: 12, color: '#7a8b9c', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#4a5b6b', formatter: v => fmtNum(v) }, splitLine: { lineStyle: { color: '#eef2f7', type: 'dashed' } } },
+        yAxis: { type: 'category', data: categories, axisTick: { show: false }, axisLabel: { fontSize: 12, color: '#4a5b6b' }, axisLine: { lineStyle: { color: '#d0d9e2' } } },
+        series: series,
+        graphic: [{ type: 'text', left: 0, top: 0, style: { text: '共用：' + sharedText, fontSize: 12, fontWeight: 500, fill: '#9aa9b8' } }]
+      };
+
+      myChart.setOption(option, true);
+    }
+
+    function refreshTable() {
+      const showA = enableA.checked;
+      const arr = getSortedArr();
+      const headers = ['课程细类'];
+      if (showA) headers.push('系列 A');
+      headers.push('系列 B');
+      const rows = [];
+      let sumA = 0, sumB = 0;
+      arr.forEach(d => {
+        const row = [ d.name ];
+        if (showA) { row.push(fmtNum(d.a)); sumA += d.a; }
+        row.push(fmtNum(d.b));
+        sumB += d.b;
+        rows.push(row);
+      });
+      const totalRow = ['合计'];
+      if (showA) totalRow.push(fmtNum(sumA));
+      totalRow.push(fmtNum(sumB));
+      tableDiv.innerHTML = buildTableHTML(headers, rows, totalRow);
+    }
+
+    function initFilters() {
+      fillSelect(aCompany, uniqSorted(rawData, '公司'));
+      fillSelect(bCompany, uniqSorted(rawData, '公司'));
+      fillSelect(aYear, uniqSorted(rawData, '年'));
+      fillSelect(bYear, uniqSorted(rawData, '年'));
+      fillSelect(sharedIncomeCat, uniqSorted(rawData, '收入分类'));
+
+      const years = uniqSorted(rawData, '年');
+      if (years.length >= 2) { aYear.value = years[0]; bYear.value = years[1]; }
+      else if (years.length === 1) { aYear.value = years[0]; bYear.value = years[0]; }
+
+      enableA.addEventListener('change', () => { refreshChart(); refreshTable(); });
+
+      resetBtn.addEventListener('click', () => {
+        enableA.checked = true;
+        aCompany.value = ''; aYear.value = years[0] || ''; aMonthMS.setAll();
+        bCompany.value = ''; bYear.value = years[1] || years[0] || ''; bMonthMS.setAll();
+        sharedIncomeCat.value = '';
+        refreshChart(); refreshTable();
+      });
+
+      [aCompany, aYear, bCompany, bYear, sharedIncomeCat].forEach(el => {
+        el.addEventListener('change', () => { refreshChart(); refreshTable(); });
+      });
+
+      refreshChart(); refreshTable();
+      tableDiv.__refreshTable = refreshTable;
+    }
+
+    fetch(jsonUrl)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - 无法加载 ${jsonUrl}`); return res.json(); })
+      .then(data => {
+        const rows = extractRows(data);
+        if (!rows || rows.length === 0) throw new Error(`未能从 ${jsonUrl} 中解析出包含"年"字段的数据数组`);
+        rawData = rows;
+        statusDiv.style.display = 'none';
+        initFilters();
+      })
+      .catch(err => {
+        statusDiv.className = 'error';
+        statusDiv.innerHTML = `❌ 数据加载失败！！！<br><br><span style="font-size:13px;color:#8899aa;">请确认筛选的相关字段是否正确。</span>`;
+        console.error(err);
+      });
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+  /* ============================================================
+     3. 收入/成本/利润组合图（含表格）
+     ============================================================ */
+  function createRCEComboController(config) {
+    const {
+      chartId, statusId, tableId,
+      enableAId, aGroupId,
+      aCompanyId, aYearId, aMonthWrapId,
+      bCompanyId, bYearId, bMonthWrapId,
+      sharedSubjectAttrId, resetBtnId,
+      jsonUrl, aPalette, bPalette
+    } = config;
+
+    const chartDom = document.getElementById(chartId);
+    const myChart = echarts.init(chartDom);
+    const statusDiv = document.getElementById(statusId);
+    const tableDiv = document.getElementById(tableId);
+
+    const enableA = document.getElementById(enableAId);
+    const aGroup = document.getElementById(aGroupId);
+    const aCompany = document.getElementById(aCompanyId);
+    const aYear = document.getElementById(aYearId);
+    const bCompany = document.getElementById(bCompanyId);
+    const bYear = document.getElementById(bYearId);
+    const sharedSubjectAttr = document.getElementById(sharedSubjectAttrId);
+    const resetBtn = document.getElementById(resetBtnId);
+
+    let rawData = [];
+    let aMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    let bMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+    const aMonthMS = setupMonthMulti(aMonthWrapId, aMonthSelected, function (vals) {
+      aMonthSelected = vals; refreshChart(); refreshTable();
+    });
+    const bMonthMS = setupMonthMulti(bMonthWrapId, bMonthSelected, function (vals) {
+      bMonthSelected = vals; refreshChart(); refreshTable();
+    });
+
+    function matchShared(row) {
+      if (sharedSubjectAttr.value && row['科目属性'] !== sharedSubjectAttr.value) return false;
+      return true;
+    }
+    function matchSeries(row, companyVal, yearVal, monthArray) {
+      if (companyVal && row['公司'] !== companyVal) return false;
+      if (yearVal && String(row['年']) !== String(yearVal)) return false;
+      if (monthArray.length > 0 && !monthArray.includes(String(row['月']))) return false;
+      return true;
+    }
+    function aggregateSeries(companyVal, yearVal, monthArray) {
+      const result = new Array(12).fill(null).map(() => ({ 收入: 0, 成本: 0, 利润: 0 }));
+      rawData.forEach(row => {
+        if (!matchShared(row)) return;
+        if (!matchSeries(row, companyVal, yearVal, monthArray)) return;
+        const m = Number(row['月']);
+        if (m < 1 || m > 12) return;
+        const subject = row['科目属性'];
+        if (!['收入', '成本', '利润'].includes(subject)) return;
+        result[m - 1][subject] += Number(row['金额']) || 0;
+      });
+      return result;
+    }
+    function makeRenderNested(palette) {
+      return function (params, api) {
+        const categoryIndex = api.value(0);
+        const income = api.value(1);
+        const cost = api.value(2);
+        const profit = api.value(3);
+        const xBase = api.coord([categoryIndex, 0])[0];
+        const yZero = api.coord([categoryIndex, 0])[1];
+        const yIncome = api.coord([categoryIndex, income])[1];
+        const yCost = api.coord([categoryIndex, cost])[1];
+        const bandWidth = api.size([1, 0])[0];
+        const incomeWidth = bandWidth * 0.65;
+        const innerWidth = bandWidth * 0.38;
+        const startX = xBase - incomeWidth / 2;
+        const incomeHeight = Math.abs(yIncome - yZero);
+        const incomeTop = Math.min(yIncome, yZero);
+        const costHeight = Math.abs(yCost - yZero);
+        const costTop = Math.min(yCost, yZero);
+        let profitY, profitHeight;
+        if (profit >= 0) {
+          const yProfitTop = api.coord([categoryIndex, cost + profit])[1];
+          profitY = yProfitTop;
+          profitHeight = Math.abs(yCost - yProfitTop);
+        } else {
+          const yProfitBottom = api.coord([categoryIndex, cost + profit])[1];
+          profitY = yCost;
+          profitHeight = Math.abs(yCost - yProfitBottom);
+        }
+        return {
+          type: 'group',
+          children: [
+            { type: 'rect', shape: { x: startX, y: incomeTop, width: incomeWidth, height: incomeHeight }, style: { fill: palette.income, opacity: 0.25 } },
+            { type: 'rect', shape: { x: xBase - innerWidth / 2, y: costTop, width: innerWidth, height: costHeight }, style: { fill: palette.cost, opacity: 0.85 } },
+            { type: 'rect', shape: { x: xBase - innerWidth / 2, y: profitY, width: innerWidth, height: profitHeight }, style: { fill: palette.profit, opacity: 0.95 } }
+          ]
+        };
+      };
+    }
+
+    function refreshChart() {
+      const showA = enableA.checked;
+      aGroup.classList.toggle('disabled-a', !showA);
+      aGroup.querySelectorAll('select').forEach(el => el.disabled = !showA);
+      aGroup.querySelectorAll('.multi-select .ms-trigger').forEach(el => {
+        el.style.pointerEvents = showA ? 'auto' : 'none';
+        el.style.opacity = showA ? '1' : '0.5';
+      });
+
+      const seriesA = showA ? aggregateSeries(aCompany.value, aYear.value, aMonthSelected) : null;
+      const seriesB = aggregateSeries(bCompany.value, bYear.value, bMonthSelected);
+
+      const monthNames = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+      const xAxisData = showA ? [...monthNames, '', ...monthNames] : [...monthNames];
+
+      const customData = [];
+      if (showA) {
+        for (let m = 0; m < 12; m++) customData.push([m, seriesA[m]['收入'], seriesA[m]['成本'], seriesA[m]['利润'], 'A']);
+        for (let m = 0; m < 12; m++) customData.push([13 + m, seriesB[m]['收入'], seriesB[m]['成本'], seriesB[m]['利润'], 'B']);
+      } else {
+        for (let m = 0; m < 12; m++) customData.push([m, seriesB[m]['收入'], seriesB[m]['成本'], seriesB[m]['利润'], 'B']);
+      }
+
+      const lineA = showA ? new Array(xAxisData.length).fill(null) : null;
+      if (showA) {
+        for (let m = 0; m < 12; m++) {
+          const rec = seriesA[m];
+          if (rec['收入'] !== 0) lineA[m] = Number(((rec['利润'] / rec['收入']) * 100).toFixed(2));
+        }
+      }
+      const lineB = new Array(xAxisData.length).fill(null);
+      for (let m = 0; m < 12; m++) {
+        const rec = seriesB[m];
+        if (rec['收入'] !== 0) {
+          const pos = showA ? 13 + m : m;
+          lineB[pos] = Number(((rec['利润'] / rec['收入']) * 100).toFixed(2));
+        }
+      }
+
+      const aSummaryParts = [];
+      if (aCompany.value) aSummaryParts.push(aCompany.value);
+      if (aYear.value) aSummaryParts.push(aYear.value + '年');
+      if (aMonthSelected.length < 12 && aMonthSelected.length > 0) aSummaryParts.push(aMonthSelected.join('/') + '月');
+      if (sharedSubjectAttr.value) aSummaryParts.push(sharedSubjectAttr.value);
+      const aSummary = aSummaryParts.length ? aSummaryParts.join(' · ') : '全部数据';
+
+      const bSummaryParts = [];
+      if (bCompany.value) bSummaryParts.push(bCompany.value);
+      if (bYear.value) bSummaryParts.push(bYear.value + '年');
+      if (bMonthSelected.length < 12 && bMonthSelected.length > 0) bSummaryParts.push(bMonthSelected.join('/') + '月');
+      if (sharedSubjectAttr.value) bSummaryParts.push(sharedSubjectAttr.value);
+      const bSummary = bSummaryParts.length ? bSummaryParts.join(' · ') : '全部数据';
+
+      const seriesList = [];
+      if (showA) {
+        seriesList.push({
+          name: 'A-收入/成本/利润', type: 'custom',
+          renderItem: makeRenderNested(aPalette),
+          data: customData.filter(d => d[4] === 'A'),
+          encode: { x: 0, y: [1, 2, 3] },
+          tooltip: { formatter: function () { return ''; } },
+          legendHoverLink: false, z: 5
+        });
+      }
+      seriesList.push({
+        name: 'B-收入/成本/利润', type: 'custom',
+        renderItem: makeRenderNested(showA ? bPalette : aPalette),
+        data: customData.filter(d => d[4] === 'B'),
+        encode: { x: 0, y: [1, 2, 3] },
+        tooltip: { formatter: function () { return ''; } },
+        legendHoverLink: false, z: 5
+      });
+      if (showA) {
+        seriesList.push({
+          name: 'A 利润率', type: 'line', yAxisIndex: 1, data: lineA,
+          smooth: true, symbol: 'circle', symbolSize: 6,
+          lineStyle: { width: 2, color: aPalette.line },
+          itemStyle: { color: aPalette.line },
+          label: { show: true, position: 'top', fontSize: 9, color: aPalette.line, formatter: p => (p.value !== null && p.value !== undefined ? p.value + '%' : '') },
+          connectNulls: false, z: 10
+        });
+      }
+      seriesList.push({
+        name: 'B 利润率', type: 'line', yAxisIndex: 1, data: lineB,
+        smooth: true, symbol: 'circle', symbolSize: 6,
+        lineStyle: { width: 2, color: showA ? bPalette.line : aPalette.line },
+        itemStyle: { color: showA ? bPalette.line : aPalette.line },
+        label: { show: true, position: 'top', fontSize: 9, color: showA ? bPalette.line : aPalette.line, formatter: p => (p.value !== null && p.value !== undefined ? p.value + '%' : '') },
+        connectNulls: false, z: 10
+      });
+
+      const graphicItems = [
+        { type: 'text', left: 0, top: 0, style: { text: showA ? `A：${aSummary}` : '', fontSize: 12, fontWeight: 500, fill: aPalette.income } },
+        { type: 'text', left: 0, top: 22, style: { text: `B：${bSummary}`, fontSize: 12, fontWeight: 500, fill: bPalette.income } }
+      ];
+      let gx = 20;
+      if (showA) {
+        graphicItems.push(
+          { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: aPalette.income, opacity: 0.25 } },
+          { type: 'text', style: { text: 'A收入', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 72;
+        graphicItems.push(
+          { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: aPalette.cost, opacity: 0.85 } },
+          { type: 'text', style: { text: 'A成本', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 72;
+        graphicItems.push(
+          { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: aPalette.profit, opacity: 0.95 } },
+          { type: 'text', style: { text: 'A利润', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 72;
+      }
+      const bPal = showA ? bPalette : aPalette;
+      graphicItems.push(
+        { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: bPal.income, opacity: 0.25 } },
+        { type: 'text', style: { text: 'B收入', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      ); gx += 72;
+      graphicItems.push(
+        { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: bPal.cost, opacity: 0.85 } },
+        { type: 'text', style: { text: 'B成本', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      ); gx += 72;
+      graphicItems.push(
+        { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: bPal.profit, opacity: 0.95 } },
+        { type: 'text', style: { text: 'B利润', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      ); gx += 80;
+      if (showA) {
+        graphicItems.push(
+          { type: 'line', shape: { x1: gx, y1: 56, x2: gx + 18, y2: 56 }, style: { stroke: aPalette.line, lineWidth: 2 } },
+          { type: 'text', style: { text: 'A利润率', x: gx + 22, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 80;
+      }
+      graphicItems.push(
+        { type: 'line', shape: { x1: gx, y1: 56, x2: gx + 18, y2: 56 }, style: { stroke: showA ? bPalette.line : aPalette.line, lineWidth: 2 } },
+        { type: 'text', style: { text: 'B利润率', x: gx + 22, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      );
+
+      const option = {
+        tooltip: {
+          trigger: 'axis', axisPointer: { type: 'shadow' }, renderMode: 'richText',
+          formatter: function (params) {
+            const catIdx = params[0].dataIndex;
+            let seriesName, monthIdx, seriesData;
+            if (showA) {
+              if (catIdx <= 11) { seriesName = 'A'; monthIdx = catIdx; seriesData = seriesA; }
+              else if (catIdx >= 13) { seriesName = 'B'; monthIdx = catIdx - 13; seriesData = seriesB; }
+              else return '';
+            } else {
+              seriesName = 'B'; monthIdx = catIdx; seriesData = seriesB;
+            }
+            const rec = seriesData[monthIdx];
+            const monthLabel = (monthIdx + 1) + '月';
+            const companyLabel = seriesName === 'A' ? (aCompany.value || '系列A') : (bCompany.value || '系列B');
+            let lines = [`${seriesName} · ${companyLabel} · ${monthLabel}`];
+            lines.push(`收入：${fmtNum(rec['收入'])}`);
+            lines.push(`成本：${fmtNum(rec['成本'])}`);
+            lines.push(`利润：${fmtNum(rec['利润'])}`);
+            if (rec['收入'] !== 0) lines.push(`利润率：${((rec['利润'] / rec['收入']) * 100).toFixed(2)}%`);
+            return lines.join('\n');
+          },
+          backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#cfd8dc', borderWidth: 1,
+          textStyle: { color: '#1e2b3c', fontSize: 13 }, padding: [10, 14],
+          extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.1); border-radius: 12px;'
+        },
+        legend: { show: false },
+        grid: { left: '3%', right: '6%', bottom: '8%', top: 80, containLabel: true },
+        xAxis: {
+          type: 'category', data: xAxisData, axisTick: { alignWithLabel: true },
+          axisLabel: { fontSize: 10, color: '#4a5b6b', interval: 0, formatter: function (value) { return value || ''; } },
+          axisLine: { lineStyle: { color: '#d0d9e2' } }
+        },
+        yAxis: [
+          { type: 'value', name: '金额', nameTextStyle: { fontSize: 12, color: '#7a8b9c', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#4a5b6b', formatter: v => fmtNum(v) }, splitLine: { lineStyle: { color: '#eef2f7', type: 'dashed' } } },
+          { type: 'value', name: '利润率 (%)', nameTextStyle: { fontSize: 12, color: '#e67e22', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#e67e22', formatter: '{value}%' }, splitLine: { show: false }, min: -100, max: 100 }
+        ],
+        series: seriesList,
+        graphic: graphicItems
+      };
+
+      myChart.setOption(option, true);
+    }
+
+    function refreshTable() {
+      const showA = enableA.checked;
+      const seriesA = showA ? aggregateSeries(aCompany.value, aYear.value, aMonthSelected) : null;
+      const seriesB = aggregateSeries(bCompany.value, bYear.value, bMonthSelected);
+
+      let html = '';
+      if (showA && seriesA) {
+        html += '<div class="table-sub-title">系列 A · 收入/成本/利润</div>';
+        const rows = [];
+        let sumIncome = 0, sumCost = 0, sumProfit = 0;
+        for (let m = 0; m < 12; m++) {
+          const rec = seriesA[m];
+          rows.push([ (m + 1) + '月', fmtNum(rec['收入']), fmtNum(rec['成本']), fmtNum(rec['利润']) ]);
+          sumIncome += rec['收入']; sumCost += rec['成本']; sumProfit += rec['利润'];
+        }
+        html += buildTableHTML(['月份', '收入', '成本', '利润'], rows, ['合计', fmtNum(sumIncome), fmtNum(sumCost), fmtNum(sumProfit)]);
+      }
+      if (seriesB) {
+        html += `<div class="table-sub-title">系列 B · 收入/成本/利润</div>`;
+        const rows = [];
+        let sumIncome = 0, sumCost = 0, sumProfit = 0;
+        for (let m = 0; m < 12; m++) {
+          const rec = seriesB[m];
+          rows.push([ (m + 1) + '月', fmtNum(rec['收入']), fmtNum(rec['成本']), fmtNum(rec['利润']) ]);
+          sumIncome += rec['收入']; sumCost += rec['成本']; sumProfit += rec['利润'];
+        }
+        html += buildTableHTML(['月份', '收入', '成本', '利润'], rows, ['合计', fmtNum(sumIncome), fmtNum(sumCost), fmtNum(sumProfit)]);
+      }
+      tableDiv.innerHTML = html;
+    }
+
+    function initFilters() {
+      fillSelect(aCompany, uniqSorted(rawData, '公司'));
+      fillSelect(bCompany, uniqSorted(rawData, '公司'));
+      fillSelect(aYear, uniqSorted(rawData, '年'));
+      fillSelect(bYear, uniqSorted(rawData, '年'));
+      fillSelect(sharedSubjectAttr, uniqSorted(rawData, '科目属性'));
+
+      const years = uniqSorted(rawData, '年');
+      if (years.length >= 2) { aYear.value = years[0]; bYear.value = years[1]; }
+      else if (years.length === 1) { aYear.value = years[0]; bYear.value = years[0]; }
+
+      enableA.addEventListener('change', () => { refreshChart(); refreshTable(); });
+
+      resetBtn.addEventListener('click', () => {
+        enableA.checked = true;
+        aCompany.value = ''; aYear.value = years[0] || ''; aMonthMS.setAll();
+        bCompany.value = ''; bYear.value = years[1] || years[0] || ''; bMonthMS.setAll();
+        sharedSubjectAttr.value = '';
+        refreshChart(); refreshTable();
+      });
+
+      [aCompany, aYear, bCompany, bYear, sharedSubjectAttr].forEach(el => {
+        el.addEventListener('change', () => { refreshChart(); refreshTable(); });
+      });
+
+      refreshChart(); refreshTable();
+      tableDiv.__refreshTable = refreshTable;
+    }
+
+    fetch(jsonUrl)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - 无法加载 ${jsonUrl}`); return res.json(); })
+      .then(data => {
+        const rows = extractRows(data);
+        if (!rows || rows.length === 0) throw new Error(`未能从 ${jsonUrl} 中解析出包含"年"字段的数据数组`);
+        rawData = rows;
+        statusDiv.style.display = 'none';
+        initFilters();
+      })
+      .catch(err => {
+        statusDiv.className = 'error';
+        statusDiv.innerHTML = `❌ 数据加载失败！！！<br><br><span style="font-size:13px;color:#8899aa;">请确认筛选的相关字段是否正确。</span>`;
+        console.error(err);
+      });
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+  /* ============================================================
+     4. 成本费用双环饼图（含表格）
+     ============================================================ */
+  function createDoubleRingPieController(config) {
+    const {
+      chartId, statusId, tableId,
+      enableInnerId, innerGroupId,
+      innerCompanyId, innerYearId, innerMonthWrapId,
+      outerCompanyId, outerYearId, outerMonthWrapId,
+      nSliderId, nValId, resetBtnId,
+      jsonUrl, innerColor, outerColor
+    } = config;
+
+    const chartDom = document.getElementById(chartId);
+    const myChart = echarts.init(chartDom);
+    const statusDiv = document.getElementById(statusId);
+    const tableDiv = document.getElementById(tableId);
+
+    const enableInner = document.getElementById(enableInnerId);
+    const innerGroup = document.getElementById(innerGroupId);
+    const innerCompanySelect = document.getElementById(innerCompanyId);
+    const innerYearSelect = document.getElementById(innerYearId);
+    const outerCompanySelect = document.getElementById(outerCompanyId);
+    const outerYearSelect = document.getElementById(outerYearId);
+    const nSlider = document.getElementById(nSliderId);
+    const nValSpan = document.getElementById(nValId);
+    const resetBtn = document.getElementById(resetBtnId);
+
+    let rawData = [];
+    let allYears = [];
+    let innerMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    let outerMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+    const innerMonthMS = setupMonthMulti(innerMonthWrapId, innerMonthSelected, function (vals) {
+      innerMonthSelected = vals; refreshChart(); refreshTable();
+    });
+    const outerMonthMS = setupMonthMulti(outerMonthWrapId, outerMonthSelected, function (vals) {
+      outerMonthSelected = vals; refreshChart(); refreshTable();
+    });
+
+    function baseFilter(row) { return row['科目属性'] === '成本'; }
+
+    function matchInner(row) {
+      if (!baseFilter(row)) return false;
+      if (innerCompanySelect.value && row['公司'] !== innerCompanySelect.value) return false;
+      if (innerYearSelect.value && String(row['年']) !== String(innerYearSelect.value)) return false;
+      if (innerMonthSelected.length > 0 && !innerMonthSelected.includes(String(row['月']))) return false;
+      return true;
+    }
+    function matchOuter(row) {
+      if (!baseFilter(row)) return false;
+      if (outerCompanySelect.value && row['公司'] !== outerCompanySelect.value) return false;
+      if (outerYearSelect.value && String(row['年']) !== String(outerYearSelect.value)) return false;
+      if (outerMonthSelected.length > 0 && !outerMonthSelected.includes(String(row['月']))) return false;
+      return true;
+    }
+
+    function aggregateBySubject(matchFn) {
+      const map = new Map();
+      rawData.forEach(row => {
+        if (!matchFn(row)) return;
+        const subject = row['科目名称'] || '未分类';
+        const val = Number(row['金额']) || 0;
+        map.set(subject, (map.get(subject) || 0) + val);
+      });
+      const arr = Array.from(map.entries()).map(([name, value]) => ({ name, value }));
+      arr.sort((a, b) => b.value - a.value);
+      return arr;
+    }
+    function takeTopN(arr, n) {
+      if (arr.length <= n) return arr;
+      const top = arr.slice(0, n);
+      const rest = arr.slice(n);
+      const otherValue = rest.reduce((sum, item) => sum + item.value, 0);
+      if (otherValue > 0) top.push({ name: '其他', value: otherValue });
+      return top;
+    }
+
+    function toggleInnerUI(showInner) {
+      innerGroup.classList.toggle('disabled-a', !showInner);
+      innerGroup.querySelectorAll('select').forEach(el => el.disabled = !showInner);
+      innerGroup.querySelectorAll('.multi-select .ms-trigger').forEach(el => {
+        el.style.pointerEvents = showInner ? 'auto' : 'none';
+        el.style.opacity = showInner ? '1' : '0.5';
+      });
+    }
+
+    function refreshChart() {
+      const showInner = enableInner.checked;
+      toggleInnerUI(showInner);
+
+      const n = Number(nSlider.value);
+      nValSpan.textContent = n;
+
+      const outerData = takeTopN(aggregateBySubject(matchOuter), n);
+      const innerData = showInner ? takeTopN(aggregateBySubject(matchInner), n) : [];
+
+      if (innerData.length === 0 && outerData.length === 0) {
+        myChart.clear();
+        myChart.setOption({ title: { text: '当前筛选条件下无费用数据', left: 'center', top: 'center', textStyle: { color: '#9aa9b8', fontSize: 14, fontWeight: 400 } } }, true);
+        return;
+      }
+
+      const innerParts = [];
+      if (innerCompanySelect.value) innerParts.push(innerCompanySelect.value);
+      if (innerYearSelect.value) innerParts.push(innerYearSelect.value + '年');
+      if (innerMonthSelected.length < 12 && innerMonthSelected.length > 0) innerParts.push(innerMonthSelected.join('/') + '月');
+      const innerSummary = innerParts.length ? innerParts.join(' · ') : '全部数据';
+
+      const outerParts = [];
+      if (outerCompanySelect.value) outerParts.push(outerCompanySelect.value);
+      if (outerYearSelect.value) outerParts.push(outerYearSelect.value + '年');
+      if (outerMonthSelected.length < 12 && outerMonthSelected.length > 0) outerParts.push(outerMonthSelected.join('/') + '月');
+      const outerSummary = outerParts.length ? outerParts.join(' · ') : '全部数据';
+
+      const titleArr = [];
+      if (showInner) titleArr.push({ text: `内环：${innerSummary}`, left: 'center', top: 8, textStyle: { fontSize: 12, fontWeight: 500, color: '#7a8b9c' } });
+      titleArr.push({ text: `外环：${outerSummary}`, left: 'center', top: showInner ? 28 : 8, textStyle: { fontSize: 12, fontWeight: 500, color: '#9aa9b8' } });
+
+      const series = [];
+      if (showInner) {
+        series.push({
+          name: '内环', type: 'pie', radius: ['18%', '38%'], center: ['50%', '52%'],
+          avoidLabelOverlap: true, itemStyle: { borderColor: '#fff', borderWidth: 2 },
+          label: { show: true, position: 'inside', formatter: '{b}', fontSize: 9, color: '#fff', textShadowBlur: 3, textShadowColor: 'rgba(0,0,0,0.3)' },
+          labelLine: { show: false }, emphasis: { scale: true, scaleSize: 6, itemStyle: { shadowBlur: 15, shadowColor: 'rgba(0,0,0,0.2)' } },
+          data: innerData, color: innerColor, z: 10, labelLayout: { hideOverlap: true }
+        });
+      }
+      series.push({
+        name: '外环', type: 'pie',
+        radius: showInner ? ['48%', '68%'] : ['25%', '65%'],
+        center: ['50%', '52%'],
+        avoidLabelOverlap: true,
+        itemStyle: { borderColor: '#fff', borderWidth: 2 },
+        label: { show: true, position: 'inside', formatter: function (params) { return params.percent + '%'; }, fontSize: 10, color: '#fff', textShadowBlur: 3, textShadowColor: 'rgba(0,0,0,0.3)' },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 8, itemStyle: { shadowBlur: 15, shadowColor: 'rgba(0,0,0,0.2)' } },
+        data: outerData, color: outerColor, z: 20, labelLayout: { hideOverlap: true }
+      });
+
+      const option = {
+        tooltip: {
+          trigger: 'item', renderMode: 'richText',
+          formatter: function (params) { return `${params.seriesName} · ${params.name}\n金额：${fmtNum(params.value)}\n占比：${params.percent}%`; },
+          backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#cfd8dc', borderWidth: 1,
+          textStyle: { color: '#1e2b3c', fontSize: 13 }, padding: [10, 14],
+          extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.1); border-radius: 12px;'
+        },
+        legend: { top: 'bottom', left: 'center', orient: 'horizontal', itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 12, color: '#4a5b6b' }, type: 'scroll', pageIconColor: '#5470c6', pageTextStyle: { color: '#4a5b6b' } },
+        title: titleArr,
+        series: series
+      };
+
+      myChart.setOption(option, true);
+    }
+
+    function refreshTable() {
+      const showInner = enableInner.checked;
+      const n = Number(nSlider.value);
+      const outerData = takeTopN(aggregateBySubject(matchOuter), n);
+      const innerData = showInner ? takeTopN(aggregateBySubject(matchInner), n) : [];
+
+      const innerMap = new Map(innerData.map(d => [d.name, d.value]));
+      const outerMap = new Map(outerData.map(d => [d.name, d.value]));
+      const allNames = new Set([...innerData.map(d => d.name), ...outerData.map(d => d.name)]);
+      const nameList = Array.from(allNames);
+
+      const headers = ['科目名称'];
+      if (showInner) headers.push('内环金额');
+      headers.push('外环金额');
+
+      const rows = [];
+      let sumInner = 0, sumOuter = 0;
+      nameList.forEach(name => {
+        const row = [ name ];
+        if (showInner) { const iv = innerMap.get(name) || 0; row.push(fmtNum(iv)); sumInner += iv; }
+        const ov = outerMap.get(name) || 0;
+        row.push(fmtNum(ov));
+        sumOuter += ov;
+        rows.push(row);
+      });
+      const totalRow = ['合计'];
+      if (showInner) totalRow.push(fmtNum(sumInner));
+      totalRow.push(fmtNum(sumOuter));
+
+      tableDiv.innerHTML = buildTableHTML(headers, rows, totalRow);
+    }
+
+    function initFilters() {
+      if (allYears.length === 0) {
+        innerYearSelect.innerHTML = '<option value="">无数据</option>';
+        outerYearSelect.innerHTML = '<option value="">无数据</option>';
+        innerYearSelect.disabled = true;
+        outerYearSelect.disabled = true;
+        return;
+      }
+      fillSelect(innerYearSelect, allYears);
+      fillSelect(outerYearSelect, allYears);
+      innerYearSelect.value = '';
+      outerYearSelect.value = '';
+      fillSelect(innerCompanySelect, uniqSorted(rawData, '公司'));
+      fillSelect(outerCompanySelect, uniqSorted(rawData, '公司'));
+
+      enableInner.addEventListener('change', () => { refreshChart(); refreshTable(); });
+
+      resetBtn.addEventListener('click', () => {
+        enableInner.checked = true;
+        innerCompanySelect.value = ''; innerYearSelect.value = ''; innerMonthMS.setAll();
+        outerCompanySelect.value = ''; outerYearSelect.value = ''; outerMonthMS.setAll();
+        nSlider.value = 7; nValSpan.textContent = '7';
+        refreshChart(); refreshTable();
+      });
+
+      [innerCompanySelect, innerYearSelect, outerCompanySelect, outerYearSelect].forEach(el => {
+        el.addEventListener('change', () => { refreshChart(); refreshTable(); });
+      });
+      nSlider.addEventListener('input', () => { refreshChart(); refreshTable(); });
+      refreshChart(); refreshTable();
+      tableDiv.__refreshTable = refreshTable;
+    }
+
+    fetch(jsonUrl)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - 无法加载 ${jsonUrl}`); return res.json(); })
+      .then(data => {
+        const rows = extractRows(data);
+        if (!rows || rows.length === 0) throw new Error(`未能从 ${jsonUrl} 中解析出包含"年"字段的数据数组`);
+        rawData = rows;
+        allYears = uniqSorted(rawData, '年');
+        statusDiv.style.display = 'none';
+        initFilters();
+      })
+      .catch(err => {
+        statusDiv.className = 'error';
+        statusDiv.innerHTML = `❌ 数据加载失败！！！<br><br><span style="font-size:13px;color:#8899aa;">请确认筛选的相关字段是否正确。</span>`;
+        console.error(err);
+      });
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+  /* ============================================================
+     5. 课消分析组合图（含表格）
+     ============================================================ */
+  function createTuitionNestController(config) {
+    const {
+      chartId, statusId, tableId,
+      enableAId, aGroupId,
+      aCompanyId, aYearId, aMonthWrapId,
+      bCompanyId, bYearId, bMonthWrapId,
+      sharedCourseTypeId, sharedCourseCatId, resetBtnId,
+      jsonUrl, colorPairA, colorPairB
+    } = config;
+
+    const chartDom = document.getElementById(chartId);
+    const myChart = echarts.init(chartDom);
+    const statusDiv = document.getElementById(statusId);
+    const tableDiv = document.getElementById(tableId);
+
+    const enableA = document.getElementById(enableAId);
+    const aGroup = document.getElementById(aGroupId);
+    const aCompany = document.getElementById(aCompanyId);
+    const aYear = document.getElementById(aYearId);
+    const bCompany = document.getElementById(bCompanyId);
+    const bYear = document.getElementById(bYearId);
+    const sharedCourseType = document.getElementById(sharedCourseTypeId);
+    const sharedCourseCat = document.getElementById(sharedCourseCatId);
+    const resetBtn = document.getElementById(resetBtnId);
+
+    let rawData = [];
+    let aMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    let bMonthSelected = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+
+    const aMonthMS = setupMonthMulti(aMonthWrapId, aMonthSelected, function (vals) {
+      aMonthSelected = vals; refreshChart(); refreshTable();
+    });
+    const bMonthMS = setupMonthMulti(bMonthWrapId, bMonthSelected, function (vals) {
+      bMonthSelected = vals; refreshChart(); refreshTable();
+    });
+
+    function matchShared(row) {
+      if (sharedCourseType.value && row['课程类名'] !== sharedCourseType.value) return false;
+      if (sharedCourseCat.value && row['课程细类'] !== sharedCourseCat.value) return false;
+      return true;
+    }
+    function matchSeries(row, companyVal, yearVal, monthArray) {
+      if (companyVal && row['公司'] !== companyVal) return false;
+      if (yearVal && String(row['年']) !== String(yearVal)) return false;
+      if (monthArray.length > 0 && !monthArray.includes(String(row['月']))) return false;
+      return true;
+    }
+    function getHours(row) {
+      const candidates = ['课时', '课时数', '课时合计', '数量', '课次'];
+      for (const key of candidates) {
+        if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+          const v = Number(row[key]);
+          if (!isNaN(v)) return v;
+        }
+      }
+      return 0;
+    }
+    function aggregateSeries(companyVal, yearVal, monthArray) {
+      const amount = new Array(12).fill(0);
+      const hours = new Array(12).fill(0);
+      rawData.forEach(row => {
+        if (row['收入分类'] !== '学费') return;
+        if (!matchShared(row)) return;
+        if (!matchSeries(row, companyVal, yearVal, monthArray)) return;
+        const m = Number(row['月']);
+        if (m < 1 || m > 12) return;
+        amount[m - 1] += Number(row['金额']) || 0;
+        hours[m - 1] += getHours(row);
+      });
+      return { amount, hours };
+    }
+
+    function refreshChart() {
+      const showA = enableA.checked;
+      aGroup.classList.toggle('disabled-a', !showA);
+      aGroup.querySelectorAll('select').forEach(el => el.disabled = !showA);
+      aGroup.querySelectorAll('.multi-select .ms-trigger').forEach(el => {
+        el.style.pointerEvents = showA ? 'auto' : 'none';
+        el.style.opacity = showA ? '1' : '0.5';
+      });
+
+      const seriesA = showA ? aggregateSeries(aCompany.value, aYear.value, aMonthSelected) : null;
+      const seriesB = aggregateSeries(bCompany.value, bYear.value, bMonthSelected);
+
+      const monthNames = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+      const xAxisData = showA ? [...monthNames, '', ...monthNames] : [...monthNames];
+
+      const amountA = showA ? [...seriesA.amount, null, ...new Array(12).fill(null)] : null;
+      const amountB = showA ? [...new Array(12).fill(null), null, ...seriesB.amount] : [...seriesB.amount];
+      const hoursA = showA ? [...seriesA.hours, null, ...new Array(12).fill(null)] : null;
+      const hoursB = showA ? [...new Array(12).fill(null), null, ...seriesB.hours] : [...seriesB.hours];
+
+      const avgA = showA ? new Array(xAxisData.length).fill(null) : null;
+      if (showA) {
+        for (let m = 0; m < 12; m++) {
+          if (seriesA.hours[m] > 0) avgA[m] = Number((seriesA.amount[m] / seriesA.hours[m]).toFixed(2));
+        }
+      }
+      const avgB = new Array(xAxisData.length).fill(null);
+      for (let m = 0; m < 12; m++) {
+        if (seriesB.hours[m] > 0) {
+          const pos = showA ? 13 + m : m;
+          avgB[pos] = Number((seriesB.amount[m] / seriesB.hours[m]).toFixed(2));
+        }
+      }
+
+      const aSummaryParts = [];
+      if (aCompany.value) aSummaryParts.push(aCompany.value);
+      if (aYear.value) aSummaryParts.push(aYear.value + '年');
+      if (aMonthSelected.length < 12 && aMonthSelected.length > 0) aSummaryParts.push(aMonthSelected.join('/') + '月');
+      if (sharedCourseType.value) aSummaryParts.push(sharedCourseType.value);
+      if (sharedCourseCat.value) aSummaryParts.push(sharedCourseCat.value);
+      const aSummary = aSummaryParts.length ? aSummaryParts.join(' · ') : '全部数据';
+
+      const bSummaryParts = [];
+      if (bCompany.value) bSummaryParts.push(bCompany.value);
+      if (bYear.value) bSummaryParts.push(bYear.value + '年');
+      if (bMonthSelected.length < 12 && bMonthSelected.length > 0) bSummaryParts.push(bMonthSelected.join('/') + '月');
+      if (sharedCourseType.value) bSummaryParts.push(sharedCourseType.value);
+      if (sharedCourseCat.value) bSummaryParts.push(sharedCourseCat.value);
+      const bSummary = bSummaryParts.length ? bSummaryParts.join(' · ') : '全部数据';
+
+      const seriesList = [];
+      if (showA) {
+        seriesList.push(
+          { name: 'A 课消金额', type: 'bar', data: amountA, barWidth: '48%', barGap: '-100%',
+            itemStyle: { color: colorPairA[0], borderRadius: [4, 4, 0, 0], opacity: 0.85 }, yAxisIndex: 0, z: 1,
+            label: { show: true, position: 'top', fontSize: 9, color: '#4a5b6b', formatter: p => (p.value !== null && p.value > 0 ? fmtNum(p.value) : '') } },
+          { name: 'A 课消课时', type: 'bar', data: hoursA, barWidth: '24%', barGap: '-100%',
+            itemStyle: { color: colorPairA[1], borderRadius: [3, 3, 0, 0], opacity: 0.95 }, yAxisIndex: 1, z: 2,
+            label: { show: true, position: 'insideTop', fontSize: 9, color: '#7a5a00', formatter: p => (p.value !== null && p.value > 0 ? fmtNum(p.value) : '') } }
+        );
+      }
+      seriesList.push(
+        { name: 'B 课消金额', type: 'bar', data: amountB, barWidth: showA ? '48%' : '64%', barGap: '-100%',
+          itemStyle: { color: showA ? colorPairB[0] : colorPairA[0], borderRadius: [4, 4, 0, 0], opacity: 0.85 }, yAxisIndex: 0, z: 1,
+          label: { show: true, position: 'top', fontSize: 9, color: '#4a5b6b', formatter: p => (p.value !== null && p.value > 0 ? fmtNum(p.value) : '') } },
+        { name: 'B 课消课时', type: 'bar', data: hoursB, barWidth: showA ? '24%' : '32%', barGap: '-100%',
+          itemStyle: { color: showA ? colorPairB[1] : colorPairA[1], borderRadius: [3, 3, 0, 0], opacity: 0.95 }, yAxisIndex: 1, z: 2,
+          label: { show: true, position: 'insideTop', fontSize: 9, color: '#7a5a00', formatter: p => (p.value !== null && p.value > 0 ? fmtNum(p.value) : '') } }
+      );
+      if (showA) {
+        seriesList.push({
+          name: 'A 人均单节课消', type: 'line', data: avgA, yAxisIndex: 1,
+          smooth: true, symbol: 'circle', symbolSize: 8,
+          lineStyle: { width: 3, color: '#e67e22' }, itemStyle: { color: '#e67e22', borderColor: '#fff', borderWidth: 2 },
+          connectNulls: false, z: 3,
+          label: { show: true, position: 'top', fontSize: 9, color: '#e67e22', fontWeight: 600, formatter: p => (p.value !== null ? fmtNum(p.value) : '') }
+        });
+      }
+      seriesList.push({
+        name: 'B 人均单节课消', type: 'line', data: avgB, yAxisIndex: 1,
+        smooth: true, symbol: 'circle', symbolSize: 8,
+        lineStyle: { width: 3, color: showA ? '#8e44ad' : '#e67e22' }, itemStyle: { color: showA ? '#8e44ad' : '#e67e22', borderColor: '#fff', borderWidth: 2 },
+        connectNulls: false, z: 3,
+        label: { show: true, position: 'top', fontSize: 9, color: showA ? '#8e44ad' : '#e67e22', fontWeight: 600, formatter: p => (p.value !== null ? fmtNum(p.value) : '') }
+      });
+
+      const graphicItems = [
+        { type: 'text', left: 0, top: 0, style: { text: showA ? `A：${aSummary}` : '', fontSize: 12, fontWeight: 500, fill: colorPairA[0] } },
+        { type: 'text', left: 0, top: 22, style: { text: `B：${bSummary}`, fontSize: 12, fontWeight: 500, fill: colorPairB[0] } }
+      ];
+      let gx = 20;
+      if (showA) {
+        graphicItems.push(
+          { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: colorPairA[0], opacity: 0.85 } },
+          { type: 'text', style: { text: 'A课消金额', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 110;
+        graphicItems.push(
+          { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: colorPairA[1], opacity: 0.95 } },
+          { type: 'text', style: { text: 'A课消课时', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 110;
+      }
+      graphicItems.push(
+        { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: showA ? colorPairB[0] : colorPairA[0], opacity: 0.85 } },
+        { type: 'text', style: { text: 'B课消金额', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      ); gx += 110;
+      graphicItems.push(
+        { type: 'rect', shape: { x: gx, y: 50, width: 12, height: 12 }, style: { fill: showA ? colorPairB[1] : colorPairA[1], opacity: 0.95 } },
+        { type: 'text', style: { text: 'B课消课时', x: gx + 16, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      ); gx += 110;
+      if (showA) {
+        graphicItems.push(
+          { type: 'line', shape: { x1: gx, y1: 56, x2: gx + 18, y2: 56 }, style: { stroke: '#e67e22', lineWidth: 2 } },
+          { type: 'text', style: { text: 'A人均单节课消', x: gx + 22, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+        ); gx += 130;
+      }
+      graphicItems.push(
+        { type: 'line', shape: { x1: gx, y1: 56, x2: gx + 18, y2: 56 }, style: { stroke: showA ? '#8e44ad' : '#e67e22', lineWidth: 2 } },
+        { type: 'text', style: { text: 'B人均单节课消', x: gx + 22, y: 50, fontSize: 11, fill: '#4a5b6b' } }
+      );
+
+      const option = {
+        tooltip: {
+          trigger: 'axis', axisPointer: { type: 'shadow' }, renderMode: 'richText',
+          formatter: function (params) {
+            const catIdx = params[0].dataIndex;
+            let seriesName, monthIdx, seriesData;
+            if (showA) {
+              if (catIdx <= 11) { seriesName = 'A'; monthIdx = catIdx; seriesData = seriesA; }
+              else if (catIdx >= 13) { seriesName = 'B'; monthIdx = catIdx - 13; seriesData = seriesB; }
+              else return '';
+            } else { seriesName = 'B'; monthIdx = catIdx; seriesData = seriesB; }
+            const amount = seriesData.amount[monthIdx];
+            const hours = seriesData.hours[monthIdx];
+            const avg = hours > 0 ? (amount / hours).toFixed(2) : '—';
+            const companyLabel = seriesName === 'A' ? (aCompany.value || '系列A') : (bCompany.value || '系列B');
+            let lines = [`${seriesName} · ${companyLabel} · ${monthIdx + 1}月`];
+            lines.push(`课消金额：${fmtNum(amount)}`);
+            lines.push(`课消课时：${fmtNum(hours)}`);
+            lines.push(`人均单节课消：${avg === '—' ? '无课时' : avg + ' 元/课时'}`);
+            return lines.join('\n');
+          },
+          backgroundColor: 'rgba(255,255,255,0.96)', borderColor: '#cfd8dc', borderWidth: 1,
+          textStyle: { color: '#1e2b3c', fontSize: 13 }, padding: [10, 14],
+          extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.1); border-radius: 12px;'
+        },
+        legend: { show: false },
+        grid: { left: '3%', right: '6%', bottom: '8%', top: 80, containLabel: true },
+        xAxis: {
+          type: 'category', data: xAxisData, axisTick: { alignWithLabel: true },
+          axisLabel: { fontSize: 10, color: '#4a5b6b', interval: 0, formatter: function (value) { return value || ''; } },
+          axisLine: { lineStyle: { color: '#d0d9e2' } }
+        },
+        yAxis: [
+          { type: 'value', name: '课消金额', nameTextStyle: { fontSize: 12, color: '#7a8b9c', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#4a5b6b', formatter: v => fmtNum(v) }, splitLine: { lineStyle: { color: '#eef2f7', type: 'dashed' } } },
+          { type: 'value', name: '课时 / 元每课时', nameTextStyle: { fontSize: 12, color: '#e67e22', padding: [0, 0, 0, 10] }, axisLabel: { fontSize: 12, color: '#e67e22', formatter: v => fmtNum(v) }, splitLine: { show: false } }
+        ],
+        series: seriesList,
+        graphic: graphicItems
+      };
+
+      myChart.setOption(option, true);
+    }
+
+    function refreshTable() {
+      const showA = enableA.checked;
+      const seriesA = showA ? aggregateSeries(aCompany.value, aYear.value, aMonthSelected) : null;
+      const seriesB = aggregateSeries(bCompany.value, bYear.value, bMonthSelected);
+
+      let html = '';
+      function buildOne(title, data) {
+        const rows = [];
+        let sumAmount = 0, sumHours = 0;
+        for (let m = 0; m < 12; m++) {
+          const amt = data.amount[m];
+          const hrs = data.hours[m];
+          const avg = hrs > 0 ? (amt / hrs).toFixed(2) : '—';
+          rows.push([ (m + 1) + '月', fmtNum(amt), fmtNum(hrs), avg ]);
+          sumAmount += amt; sumHours += hrs;
+        }
+        const totalAvg = sumHours > 0 ? (sumAmount / sumHours).toFixed(2) : '—';
+        return `<div class="table-sub-title">${title}</div>` +
+          buildTableHTML(['月份', '课消金额', '课消课时', '人均单节课消'], rows, ['合计', fmtNum(sumAmount), fmtNum(sumHours), totalAvg]);
+      }
+      if (showA && seriesA) html += buildOne('系列 A · 课消分析', seriesA);
+      if (seriesB) html += buildOne('系列 B · 课消分析', seriesB);
+      tableDiv.innerHTML = html;
+    }
+
+    function initFilters() {
+      fillSelect(aCompany, uniqSorted(rawData, '公司'));
+      fillSelect(bCompany, uniqSorted(rawData, '公司'));
+      fillSelect(aYear, uniqSorted(rawData, '年'));
+      fillSelect(bYear, uniqSorted(rawData, '年'));
+      fillSelect(sharedCourseType, uniqSorted(rawData, '课程类名'));
+      fillSelect(sharedCourseCat, uniqSorted(rawData, '课程细类'));
+
+      const years = uniqSorted(rawData, '年');
+      if (years.length >= 2) { aYear.value = years[0]; bYear.value = years[1]; }
+      else if (years.length === 1) { aYear.value = years[0]; bYear.value = years[0]; }
+
+      enableA.addEventListener('change', () => { refreshChart(); refreshTable(); });
+
+      resetBtn.addEventListener('click', () => {
+        enableA.checked = true;
+        aCompany.value = ''; aYear.value = years[0] || ''; aMonthMS.setAll();
+        bCompany.value = ''; bYear.value = years[1] || years[0] || ''; bMonthMS.setAll();
+        sharedCourseType.value = ''; sharedCourseCat.value = '';
+        refreshChart(); refreshTable();
+      });
+
+      [aCompany, aYear, bCompany, bYear, sharedCourseType, sharedCourseCat].forEach(el => {
+        el.addEventListener('change', () => { refreshChart(); refreshTable(); });
+      });
+
+      refreshChart(); refreshTable();
+      tableDiv.__refreshTable = refreshTable;
+    }
+
+    fetch(jsonUrl)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status} - 无法加载 ${jsonUrl}`); return res.json(); })
+      .then(data => {
+        const rows = extractRows(data);
+        if (!rows || rows.length === 0) throw new Error(`未能从 ${jsonUrl} 中解析出包含"年"字段的数据数组`);
+        rawData = rows;
+        statusDiv.style.display = 'none';
+        initFilters();
+      })
+      .catch(err => {
+        statusDiv.className = 'error';
+        statusDiv.innerHTML = `❌ 数据加载失败！！！<br><br><span style="font-size:13px;color:#8899aa;">请确认筛选的相关字段是否正确。</span>`;
+        console.error(err);
+      });
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+  /* ============================================================
+     初始化视图切换按钮
+     ============================================================ */
+  ['rfc', 'rfcbar', 'tsi', 'tsibar', 'rce', 'rcepie', 'tsinest'].forEach(setupViewToggle);
+
+  /* ============================================================
+     初始化所有图表
+     ============================================================ */
+  createCompareController({
+    chartId: 'chart-rfc', statusId: 'status-rfc', tableId: 'table-rfc',
+    enableAId: 'rfc-enable-a', aGroupId: 'rfc-a-group',
+    aCompanyId: 'rfc-a-company', aYearId: 'rfc-a-year', aMonthWrapId: 'rfc-a-month-wrap',
+    bCompanyId: 'rfc-b-company', bYearId: 'rfc-b-year', bMonthWrapId: 'rfc-b-month-wrap',
+    sharedIncomeCatId: 'rfc-shared-incomeCat',
+    sharedCourseTypeId: 'rfc-shared-courseType',
+    sharedCourseCatId: 'rfc-shared-courseCat',
+    resetBtnId: 'rfc-resetBtn',
+    jsonUrl: './CR.json', colorPair: ['#5470c6', '#fac858']
+  });
+
+  createCompareController({
+    chartId: 'chart-tsi', statusId: 'status-tsi', tableId: 'table-tsi',
+    enableAId: 'tsi-enable-a', aGroupId: 'tsi-a-group',
+    aCompanyId: 'tsi-a-company', aYearId: 'tsi-a-year', aMonthWrapId: 'tsi-a-month-wrap',
+    bCompanyId: 'tsi-b-company', bYearId: 'tsi-b-year', bMonthWrapId: 'tsi-b-month-wrap',
+    sharedIncomeCatId: 'tsi-shared-incomeCat',
+    sharedCourseTypeId: 'tsi-shared-courseType',
+    sharedCourseCatId: 'tsi-shared-courseCat',
+    resetBtnId: 'tsi-resetBtn',
+    jsonUrl: './TSI.json', colorPair: ['#91cc75', '#ee6666']
+  });
+
+  createRankCompareBarController({
+    chartId: 'chart-rfc-bar', statusId: 'status-rfc-bar', tableId: 'table-rfc-bar',
+    enableAId: 'rfcbar-enable-a', aGroupId: 'rfcbar-a-group',
+    aCompanyId: 'rfcbar-a-company', aYearId: 'rfcbar-a-year', aMonthWrapId: 'rfcbar-a-month-wrap',
+    bCompanyId: 'rfcbar-b-company', bYearId: 'rfcbar-b-year', bMonthWrapId: 'rfcbar-b-month-wrap',
+    sharedIncomeCatId: 'rfcbar-shared-incomeCat',
+    resetBtnId: 'rfcbar-resetBtn',
+    jsonUrl: './CR.json', colorPair: ['#5470c6', '#fac858']
+  });
+
+  createRankCompareBarController({
+    chartId: 'chart-tsi-bar', statusId: 'status-tsi-bar', tableId: 'table-tsi-bar',
+    enableAId: 'tsibar-enable-a', aGroupId: 'tsibar-a-group',
+    aCompanyId: 'tsibar-a-company', aYearId: 'tsibar-a-year', aMonthWrapId: 'tsibar-a-month-wrap',
+    bCompanyId: 'tsibar-b-company', bYearId: 'tsibar-b-year', bMonthWrapId: 'tsibar-b-month-wrap',
+    sharedIncomeCatId: 'tsibar-shared-incomeCat',
+    resetBtnId: 'tsibar-resetBtn',
+    jsonUrl: './TSI.json', colorPair: ['#91cc75', '#ee6666']
+  });
+
+  createRCEComboController({
+    chartId: 'chart-rce', statusId: 'status-rce', tableId: 'table-rce',
+    enableAId: 'rce-enable-a', aGroupId: 'rce-a-group',
+    aCompanyId: 'rce-a-company', aYearId: 'rce-a-year', aMonthWrapId: 'rce-a-month-wrap',
+    bCompanyId: 'rce-b-company', bYearId: 'rce-b-year', bMonthWrapId: 'rce-b-month-wrap',
+    sharedSubjectAttrId: 'rce-shared-subjectAttr',
+    resetBtnId: 'rce-resetBtn', jsonUrl: './RCEDetail.json',
+    aPalette: { income: '#5470c6', cost: '#f39c12', profit: '#2ecc71', line: '#e67e22' },
+    bPalette: { income: '#9b59b6', cost: '#e74c3c', profit: '#1abc9c', line: '#8e44ad' }
+  });
+
+  createDoubleRingPieController({
+    chartId: 'chart-rce-pie', statusId: 'status-rce-pie', tableId: 'table-rce-pie',
+    enableInnerId: 'rcepie-enable-inner', innerGroupId: 'rcepie-inner-group',
+    innerCompanyId: 'rcepie-inner-company', innerYearId: 'rcepie-inner-year', innerMonthWrapId: 'rcepie-inner-month-wrap',
+    outerCompanyId: 'rcepie-outer-company', outerYearId: 'rcepie-outer-year', outerMonthWrapId: 'rcepie-outer-month-wrap',
+    nSliderId: 'rcepie-n', nValId: 'rcepie-n-val', resetBtnId: 'rcepie-resetBtn',
+    jsonUrl: './RCEDetail.json',
+    innerColor: ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc', '#b6c2d9'],
+    outerColor: ['#7fa3e0', '#b5d9a8', '#fad27a', '#f39b9b', '#a8d8eb', '#7fc9a6', '#fdb88a', '#c29dd6', '#f0b3dc', '#d0d8e8']
+  });
+
+  createTuitionNestController({
+    chartId: 'chart-tsi-nest', statusId: 'status-tsi-nest', tableId: 'table-tsi-nest',
+    enableAId: 'tsinest-enable-a', aGroupId: 'tsinest-a-group',
+    aCompanyId: 'tsinest-a-company', aYearId: 'tsinest-a-year', aMonthWrapId: 'tsinest-a-month-wrap',
+    bCompanyId: 'tsinest-b-company', bYearId: 'tsinest-b-year', bMonthWrapId: 'tsinest-b-month-wrap',
+    sharedCourseTypeId: 'tsinest-shared-courseType',
+    sharedCourseCatId: 'tsinest-shared-courseCat',
+    resetBtnId: 'tsinest-resetBtn',
+    jsonUrl: './TSI.json',
+    colorPairA: ['#5470c6', '#fac858'],
+    colorPairB: ['#9b59b6', '#e74c3c']
+  });
+
+  /* ============================================================
+     导航平滑滚动 + 高亮
+     ============================================================ */
+  const navLinks = document.querySelectorAll('.topnav a');
+  const sections = ['section-rfc', 'section-tsi', 'section-rfc-bar', 'section-tsi-bar', 'section-rce', 'section-rce-pie', 'section-tsi-nest', 'section-pie'];
+  function setActiveNav(id) {
+    navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+  }
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', function (e) {
+      const targetId = this.getAttribute('href').slice(1);
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        e.preventDefault();
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveNav(targetId);
+        history.replaceState(null, '', '#' + targetId);
+      }
+    });
+  });
+  window.addEventListener('scroll', () => {
+    const scrollPos = window.scrollY + 100;
+    let currentId = sections[0];
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.offsetTop <= scrollPos) currentId = id;
+    });
+    setActiveNav(currentId);
+  });
+})();
+</script>
+</body>
+</html>
